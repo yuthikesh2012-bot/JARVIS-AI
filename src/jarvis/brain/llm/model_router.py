@@ -137,3 +137,4 @@ class TieredBrain:
                 return res.json()["message"]["content"]
         except Exception as exc:
             return f"All cloud models are temporarily overloaded and local Ollama fallback is offline ({exc})."
+
