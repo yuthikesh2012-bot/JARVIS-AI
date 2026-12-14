@@ -232,6 +232,7 @@
         <div class="log-item">os_web_server • Windows UIA &amp; DuckDuckGo</div>
         <div class="log-item">code_server • Isolated Python Sandbox</div>
         <div class="log-item">automation_server • Proactive Scheduler</div>
+        <div class="log-item">screen_server • Multimodal Display Vision</div>
       </div>
     </section>
 
@@ -312,7 +313,7 @@
       auditFeed.prepend(div);
     }
 
-    ws.onopen = () => { connBadge.textContent = "ONLINE • 19 TOOLS"; };
+    ws.onopen = () => { connBadge.textContent = "ONLINE • 23 TOOLS"; };
     ws.onclose = () => { connBadge.textContent = "DISCONNECTED"; };
 
     ws.onmessage = (ev) => {
@@ -386,3 +387,4 @@
   </script>
 </body>
 </html>
+

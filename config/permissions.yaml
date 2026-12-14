@@ -61,6 +61,12 @@ tools:
   git_commit_push:
     risk: high
     description: "Stage, commit, and push repository changes to GitHub"
+  capture_screen:
+    risk: medium
+    description: "Capture a screenshot of the primary display to ./data/captures"
+  analyze_screen:
+    risk: medium
+    description: "Capture the current screen and visually analyze it with Gemini multimodal vision"
   schedule_task:
     risk: low
     description: "Schedule a timed reminder or recurring background task"
@@ -70,4 +76,5 @@ tools:
   cancel_scheduled_task:
     risk: low
     description: "Cancel a scheduled task by ID"
+
 
