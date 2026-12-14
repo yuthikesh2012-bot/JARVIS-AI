@@ -1,0 +1,73 @@
+﻿default_risk: high
+allowed_directories:
+  - "./data"
+  - "./logs"
+
+tools:
+  get_system_telemetry:
+    risk: low
+    description: "Read CPU, RAM, and battery metrics"
+  list_workspace_files:
+    risk: low
+    description: "List files inside permitted directories"
+  write_note:
+    risk: medium
+    description: "Create or update a markdown note in ./data"
+  delete_file:
+    risk: high
+    description: "Delete a file from disk"
+  remember_fact:
+    risk: low
+    description: "Store a persistent user fact or preference"
+  add_knowledge_relation:
+    risk: low
+    description: "Add an entity-relationship edge to the knowledge graph"
+  recall_memory:
+    risk: low
+    description: "Search long-term memory, knowledge graph, and indexed documents"
+  ingest_document:
+    risk: medium
+    description: "Index a document from ./data/documents into the RAG knowledge base"
+  launch_application:
+    risk: low
+    description: "Launch a whitelisted desktop application"
+  inspect_active_window:
+    risk: low
+    description: "Inspect the active window UI Automation accessibility tree"
+  click_ui_control:
+    risk: medium
+    description: "Click a named button or control in the active window"
+  type_into_control:
+    risk: medium
+    description: "Type text into a named field or active window"
+  web_search:
+    risk: low
+    description: "Search the live web for current information"
+  read_webpage:
+    risk: low
+    description: "Fetch and extract clean text from a URL"
+  write_workspace_code:
+    risk: medium
+    description: "Create or update a code file inside ./data/workspace"
+  read_workspace_code:
+    risk: low
+    description: "Read a code file inside ./data/workspace"
+  run_python_sandbox:
+    risk: high
+    description: "Execute a Python script inside ./data/workspace with a strict timeout"
+  git_status:
+    risk: low
+    description: "Inspect git repository status"
+  git_commit_push:
+    risk: high
+    description: "Stage, commit, and push repository changes to GitHub"
+  schedule_task:
+    risk: low
+    description: "Schedule a timed reminder or recurring background task"
+  list_scheduled_tasks:
+    risk: low
+    description: "List active scheduled reminders and background jobs"
+  cancel_scheduled_task:
+    risk: low
+    description: "Cancel a scheduled task by ID"
+

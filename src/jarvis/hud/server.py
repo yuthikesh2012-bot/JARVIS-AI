@@ -1,0 +1,156 @@
+﻿import asyncio
+import subprocess
+import traceback
+import uuid
+import webbrowser
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any, Dict
+import psutil
+import uvicorn
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from jarvis.automation.scheduler_engine import ProactiveEngine
+from jarvis.brain.context.context_compactor import ConversationMemory
+from jarvis.brain.llm.model_router import TieredBrain
+from jarvis.core.configuration import settings
+from jarvis.mcp_hub.host.mcp_client_manager import MCPClientManager
+from jarvis.security.audit.audit_logger import AuditLogger
+from jarvis.security.authorization.policy_engine import PolicyEngine
+
+STATIC_DIR = Path(__file__).parent / "static"
+
+def _open_standalone_hud(url: str) -> None:
+    try:
+        subprocess.Popen(["cmd", "/c", "start", "msedge", f"--app={url}"], shell=False)
+    except Exception:
+        webbrowser.open(url)
+
+class HUDController:
+    def __init__(self) -> None:
+        self.permissions = settings.load_permissions()
+        self.policy_engine = PolicyEngine(self.permissions)
+        self.audit_logger = AuditLogger(settings.audit_log_path)
+        self.mcp_manager = MCPClientManager(self.policy_engine, self.audit_logger)
+        self.memory = ConversationMemory(max_turns=16)
+        self.brain: TieredBrain | None = None
+        self.active_ws: WebSocket | None = None
+        self.pending_approvals: Dict[str, asyncio.Future[bool]] = {}
+        self.stop_event = asyncio.Event()
+        self.bg_tasks: list[asyncio.Task] = []
+
+    async def web_approval_callback(self, tool_name: str, arguments: Dict[str, Any], risk: str) -> bool:
+        if self.active_ws is None:
+            return False
+        req_id = str(uuid.uuid4())
+        loop = asyncio.get_running_loop()
+        fut: asyncio.Future[bool] = loop.create_future()
+        self.pending_approvals[req_id] = fut
+        await self.active_ws.send_json(
+            {"type": "approval_request", "id": req_id, "tool": tool_name, "args": arguments, "risk": risk}
+        )
+        try:
+            return await asyncio.wait_for(fut, timeout=60.0)
+        except asyncio.TimeoutError:
+            return False
+        finally:
+            self.pending_approvals.pop(req_id, None)
+
+    async def telemetry_loop(self) -> None:
+        while not self.stop_event.is_set():
+            if self.active_ws is not None:
+                try:
+                    batt = psutil.sensors_battery()
+                    await self.active_ws.send_json(
+                        {
+                            "type": "telemetry",
+                            "cpu": round(psutil.cpu_percent(interval=None), 1),
+                            "ram": round(psutil.virtual_memory().percent, 1),
+                            "battery": batt.percent if batt else None,
+                        }
+                    )
+                except Exception:
+                    pass
+            await asyncio.sleep(2.0)
+
+    async def proactive_ws_loop(self) -> None:
+        engine = ProactiveEngine()
+        while not self.stop_event.is_set():
+            if self.active_ws is not None:
+                try:
+                    for task in engine._poll_due_tasks():
+                        await self.active_ws.send_json(
+                            {"type": "proactive", "text": f"[TRIGGER #{task['id']}] {task['title']}: {task['action_prompt']}"}
+                        )
+                    for alert in engine._check_vitals():
+                        await self.active_ws.send_json({"type": "proactive", "text": f"[WATCHDOG] {alert}"})
+                except Exception:
+                    pass
+            await asyncio.sleep(5.0)
+
+controller = HUDController()
+HUD_URL = "http://127.0.0.1:8765"
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    try:
+        controller.policy_engine.approval_callback = controller.web_approval_callback
+        await controller.mcp_manager.connect_default_servers()
+        controller.brain = TieredBrain(settings, controller.mcp_manager)
+        controller.bg_tasks = [
+            asyncio.create_task(controller.telemetry_loop()),
+            asyncio.create_task(controller.proactive_ws_loop()),
+        ]
+        tools = await controller.mcp_manager.list_tools()
+        print(f"[HUD] Connected {len(tools)} MCP tools. Launching standalone window at {HUD_URL}...")
+        asyncio.get_running_loop().call_later(0.6, _open_standalone_hud, HUD_URL)
+    except Exception:
+        traceback.print_exc()
+        raise
+    yield
+    controller.stop_event.set()
+    for t in controller.bg_tasks:
+        t.cancel()
+    await controller.mcp_manager.close()
+
+app = FastAPI(title="J.A.R.V.I.S. HUD", lifespan=lifespan)
+
+@app.get("/")
+async def index():
+    return FileResponse(STATIC_DIR / "index.html")
+
+@app.websocket("/ws")
+async def websocket_endpoint(ws: WebSocket):
+    await ws.accept()
+    controller.active_ws = ws
+    try:
+        while True:
+            msg = await ws.receive_json()
+            mtype = msg.get("type")
+            if mtype == "chat" and controller.brain is not None:
+                text = msg.get("text", "").strip()
+                if text:
+                    controller.memory.add_user(text)
+                    asyncio.create_task(_handle_chat(ws, text))
+            elif mtype == "approval_response":
+                fut = controller.pending_approvals.get(msg.get("id", ""))
+                if fut and not fut.done():
+                    fut.set_result(bool(msg.get("approved", False)))
+    except WebSocketDisconnect:
+        if controller.active_ws is ws:
+            controller.active_ws = None
+
+async def _handle_chat(ws: WebSocket, text: str) -> None:
+    assert controller.brain is not None
+    try:
+        reply = await controller.brain.think(text, controller.memory.messages)
+    except Exception as exc:
+        reply = f"System notice: encountered a transient error ({exc}). Please retry."
+    controller.memory.add_assistant(reply)
+    await ws.send_json({"type": "reply", "text": reply})
+
+def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
+    global HUD_URL
+    HUD_URL = f"http://{host}:{port}"
+    print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
+    uvicorn.run(app, host=host, port=port, log_level="info")
