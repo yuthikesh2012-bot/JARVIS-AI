@@ -1,4 +1,4 @@
 @echo off
-cd /d "%~dp0"
+cd /d "C:\Users\Yuthikesh\JARVIS-AI"
 set PYTHONPATH=src
-start "" /B ".venv\Scripts\pythonw.exe" -m jarvis.main --hud
+start "" ".venv\Scripts\pythonw.exe" -m jarvis.main --hud

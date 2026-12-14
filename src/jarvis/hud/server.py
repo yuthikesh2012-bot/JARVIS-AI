@@ -1,4 +1,14 @@
-﻿import asyncio
+﻿import sys
+from pathlib import Path
+
+if sys.stdout is None or sys.stderr is None:
+    Path("logs").mkdir(exist_ok=True)
+    _hud_log = open("logs/hud.log", "a", encoding="utf-8", buffering=1)
+    if sys.stdout is None:
+        sys.stdout = _hud_log
+    if sys.stderr is None:
+        sys.stderr = _hud_log
+import asyncio
 import subprocess
 import traceback
 import uuid
@@ -154,3 +164,4 @@ def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
+
