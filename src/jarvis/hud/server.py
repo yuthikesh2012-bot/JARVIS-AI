@@ -30,6 +30,7 @@ from jarvis.core.configuration import settings
 from jarvis.mcp_hub.host.mcp_client_manager import MCPClientManager
 from jarvis.security.audit.audit_logger import AuditLogger
 from jarvis.security.authorization.policy_engine import PolicyEngine
+from jarvis.voice.wakeword.wake_listener import WakeWordListener
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -64,6 +65,8 @@ class HUDController:
         self.bg_tasks: list[asyncio.Task] = []
         self._audio_io = None
         self._stt = None
+        self.wake_listener = WakeWordListener(threshold=0.55)
+        self._voice_turn_active = False
 
     def _ensure_stt_pipeline(self):
         if self._audio_io is None:
@@ -73,6 +76,10 @@ class HUDController:
             self._audio_io = FullDuplexAudio()
             self._audio_io.calibrate_noise_floor(duration=0.6)
             self._stt = WhisperSTT("tiny.en")
+
+    def trigger_wake_turn(self) -> None:
+        if self.active_ws is not None and not self._voice_turn_active and self.brain is not None:
+            asyncio.create_task(_handle_voice_turn(self.active_ws, from_wake=True))
 
     async def web_approval_callback(self, tool_name: str, arguments: Dict[str, Any], risk: str) -> bool:
         if self.active_ws is None:
@@ -143,6 +150,7 @@ async def lifespan(app: FastAPI):
         traceback.print_exc()
         raise
     yield
+    controller.wake_listener.stop()
     controller.stop_event.set()
     for t in controller.bg_tasks:
         t.cancel()
@@ -169,22 +177,37 @@ async def websocket_endpoint(ws: WebSocket):
                     controller.memory.add_user(text)
                     asyncio.create_task(_handle_chat(ws, text, speak_reply=speak))
             elif mtype == "voice_turn" and controller.brain is not None:
-                asyncio.create_task(_handle_voice_turn(ws))
+                if not controller._voice_turn_active:
+                    asyncio.create_task(_handle_voice_turn(ws, from_wake=False))
+            elif mtype == "toggle_wake":
+                enable = bool(msg.get("enabled", False))
+                if enable:
+                    loop = asyncio.get_running_loop()
+                    await asyncio.to_thread(controller.wake_listener.start, loop, controller.trigger_wake_turn)
+                    await ws.send_json({"type": "wake_status", "enabled": True})
+                else:
+                    controller.wake_listener.stop()
+                    await ws.send_json({"type": "wake_status", "enabled": False})
             elif mtype == "approval_response":
                 fut = controller.pending_approvals.get(msg.get("id", ""))
                 if fut and not fut.done():
                     fut.set_result(bool(msg.get("approved", False)))
     except WebSocketDisconnect:
+        controller.wake_listener.stop()
         if controller.active_ws is ws:
             controller.active_ws = None
 
-async def _handle_voice_turn(ws: WebSocket) -> None:
+async def _handle_voice_turn(ws: WebSocket, from_wake: bool = False) -> None:
+    controller._voice_turn_active = True
+    controller.wake_listener.paused = True
     try:
+        if from_wake:
+            await ws.send_json({"type": "proactive", "text": "[WAKE WORD] 'Hey Jarvis' detected — listening..."})
         await ws.send_json({"type": "voice_status", "state": "listening"})
         await asyncio.to_thread(controller._ensure_stt_pipeline)
         audio = await asyncio.to_thread(controller._audio_io.listen_utterance)
         if audio is None:
-            await ws.send_json({"type": "voice_status", "state": "idle", "error": "No speech detected. Check Windows microphone privacy settings."})
+            await ws.send_json({"type": "voice_status", "state": "idle", "error": "No speech detected after trigger."})
             return
 
         await ws.send_json({"type": "voice_status", "state": "transcribing"})
@@ -197,7 +220,11 @@ async def _handle_voice_turn(ws: WebSocket) -> None:
         controller.memory.add_user(transcript)
         await _handle_chat(ws, transcript, speak_reply=True)
     except Exception as exc:
-        await ws.send_json({"type": "voice_status", "state": "idle", "error": f"Mic error: {exc}"})
+        await ws.send_json({"type": "voice_status", "state": "idle", "error": f"Voice error: {exc}"})
+    finally:
+        controller._voice_turn_active = False
+        if controller.wake_listener.enabled:
+            controller.wake_listener.paused = False
 
 async def _handle_chat(ws: WebSocket, text: str, speak_reply: bool = True) -> None:
     assert controller.brain is not None

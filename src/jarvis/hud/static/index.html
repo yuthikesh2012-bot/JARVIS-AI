@@ -205,6 +205,7 @@
   <header>
     <div class="brand"><div class="core-dot"></div> J.A.R.V.I.S. // TACTICAL HUD</div>
     <div style="display:flex; gap:10px; align-items:center;">
+      <button class="secondary" id="wake-toggle" style="padding:4px 10px; font-size:0.78rem; border-radius:999px;">WAKE WORD: OFF</button>
       <button class="secondary" id="tts-toggle" style="padding:4px 10px; font-size:0.78rem; border-radius:999px;">VOICE OUT: ON</button>
       <span class="badge" id="creator-badge">ARCHITECT: YUTHIKESH</span>
       <span class="badge" id="conn-badge">CONNECTING...</span>
@@ -380,13 +381,21 @@
       }
     };
 
+    let wakeEnabled = false;
+    const wakeToggle = document.getElementById("wake-toggle");
+    wakeToggle.onclick = () => {
+      wakeToggle.disabled = true;
+      wakeToggle.textContent = "WAKE WORD: ...";
+      ws.send(JSON.stringify({ type: "toggle_wake", enabled: !wakeEnabled }));
+    };
+
     function playJarvisAudio(b64) {
       if (!b64) return;
       if (currentAudio) {
         currentAudio.pause();
       }
       currentAudio = new Audio("data:audio/mp3;base64," + b64);
-      currentAudio.play().catch((err) => {
+      currentAudio.play().catch(() => {
         addFeed("Audio autoplay blocked by browser: click anywhere in HUD first.");
       });
     }
@@ -408,6 +417,11 @@
         if (data.audio_b64) {
           playJarvisAudio(data.audio_b64);
         }
+      } else if (data.type === "wake_status") {
+        wakeEnabled = data.enabled;
+        wakeToggle.disabled = false;
+        wakeToggle.textContent = wakeEnabled ? "WAKE WORD: ON" : "WAKE WORD: OFF";
+        addFeed(wakeEnabled ? "Offline 'Hey Jarvis' wake-word listener active." : "Wake-word listener disabled.");
       } else if (data.type === "voice_status") {
         if (data.state === "listening") {
           micBtn.disabled = true;
@@ -428,6 +442,7 @@
   </script>
 </body>
 </html>
+
 
 
 
