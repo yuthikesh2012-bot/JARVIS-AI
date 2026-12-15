@@ -10,12 +10,15 @@ if sys.stdout is None or sys.stderr is None:
         sys.stderr = _hud_log
 
 import asyncio
+import base64
+import re
 import subprocess
 import traceback
 import uuid
 import webbrowser
 from contextlib import asynccontextmanager
 from typing import Any, Dict
+import edge_tts
 import psutil
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -36,6 +39,17 @@ def _open_standalone_hud(url: str) -> None:
     except Exception:
         webbrowser.open(url)
 
+async def _synthesize_mp3_b64(text: str, voice: str = "en-GB-RyanNeural") -> str:
+    clean = re.sub(r"[*`#_>-]+", " ", text).strip()
+    if not clean:
+        return ""
+    communicate = edge_tts.Communicate(clean, voice)
+    chunks = bytearray()
+    async for chunk in communicate.stream():
+        if chunk["type"] == "audio":
+            chunks.extend(chunk["data"])
+    return base64.b64encode(bytes(chunks)).decode("ascii")
+
 class HUDController:
     def __init__(self) -> None:
         self.permissions = settings.load_permissions()
@@ -50,18 +64,15 @@ class HUDController:
         self.bg_tasks: list[asyncio.Task] = []
         self._audio_io = None
         self._stt = None
-        self._tts = None
 
-    def _ensure_voice_pipeline(self):
+    def _ensure_stt_pipeline(self):
         if self._audio_io is None:
             from jarvis.voice.input.audio_io import FullDuplexAudio
             from jarvis.voice.stt.whisper_stt import WhisperSTT
-            from jarvis.voice.tts.kokoro_tts import VoiceSynthesizer
 
             self._audio_io = FullDuplexAudio()
             self._audio_io.calibrate_noise_floor(duration=0.6)
             self._stt = WhisperSTT("tiny.en")
-            self._tts = VoiceSynthesizer(self._audio_io, voice="en-GB-RyanNeural")
 
     async def web_approval_callback(self, tool_name: str, arguments: Dict[str, Any], risk: str) -> bool:
         if self.active_ws is None:
@@ -153,9 +164,10 @@ async def websocket_endpoint(ws: WebSocket):
             mtype = msg.get("type")
             if mtype == "chat" and controller.brain is not None:
                 text = msg.get("text", "").strip()
+                speak = bool(msg.get("speak", True))
                 if text:
                     controller.memory.add_user(text)
-                    asyncio.create_task(_handle_chat(ws, text, speak_reply=False))
+                    asyncio.create_task(_handle_chat(ws, text, speak_reply=speak))
             elif mtype == "voice_turn" and controller.brain is not None:
                 asyncio.create_task(_handle_voice_turn(ws))
             elif mtype == "approval_response":
@@ -169,7 +181,7 @@ async def websocket_endpoint(ws: WebSocket):
 async def _handle_voice_turn(ws: WebSocket) -> None:
     try:
         await ws.send_json({"type": "voice_status", "state": "listening"})
-        await asyncio.to_thread(controller._ensure_voice_pipeline)
+        await asyncio.to_thread(controller._ensure_stt_pipeline)
         audio = await asyncio.to_thread(controller._audio_io.listen_utterance)
         if audio is None:
             await ws.send_json({"type": "voice_status", "state": "idle", "error": "No speech detected. Check Windows microphone privacy settings."})
@@ -187,17 +199,22 @@ async def _handle_voice_turn(ws: WebSocket) -> None:
     except Exception as exc:
         await ws.send_json({"type": "voice_status", "state": "idle", "error": f"Mic error: {exc}"})
 
-async def _handle_chat(ws: WebSocket, text: str, speak_reply: bool = False) -> None:
+async def _handle_chat(ws: WebSocket, text: str, speak_reply: bool = True) -> None:
     assert controller.brain is not None
     try:
         reply = await controller.brain.think(text, controller.memory.messages)
     except Exception as exc:
         reply = f"System notice: encountered a transient error ({exc}). Please retry."
     controller.memory.add_assistant(reply)
-    await ws.send_json({"type": "reply", "text": reply})
-    if speak_reply and controller._tts is not None:
-        await ws.send_json({"type": "voice_status", "state": "speaking"})
-        await asyncio.to_thread(controller._tts.speak, reply)
+
+    audio_b64 = ""
+    if speak_reply:
+        try:
+            audio_b64 = await _synthesize_mp3_b64(reply)
+        except Exception as tts_exc:
+            print(f"[HUD TTS] Warning: {tts_exc}")
+
+    await ws.send_json({"type": "reply", "text": reply, "audio_b64": audio_b64})
     await ws.send_json({"type": "voice_status", "state": "idle"})
 
 def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:

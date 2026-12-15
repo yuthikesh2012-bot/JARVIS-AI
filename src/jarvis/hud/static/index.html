@@ -205,6 +205,7 @@
   <header>
     <div class="brand"><div class="core-dot"></div> J.A.R.V.I.S. // TACTICAL HUD</div>
     <div style="display:flex; gap:10px; align-items:center;">
+      <button class="secondary" id="tts-toggle" style="padding:4px 10px; font-size:0.78rem; border-radius:999px;">VOICE OUT: ON</button>
       <span class="badge" id="creator-badge">ARCHITECT: YUTHIKESH</span>
       <span class="badge" id="conn-badge">CONNECTING...</span>
     </div>
@@ -357,7 +358,7 @@
       const text = inp.value.trim();
       if (!text) return;
       addMessage(text, "user");
-      ws.send(JSON.stringify({ type: "chat", text }));
+      ws.send(JSON.stringify({ type: "chat", text, speak: voiceOutEnabled }));
       inp.value = "";
     }
 
@@ -366,10 +367,34 @@
       if (e.key === "Enter") sendPrompt();
     });
 
-    // Local Whisper STT + Edge Neural TTS Mic button
+    // Local Whisper STT + Edge Neural TTS Audio Player
+    let voiceOutEnabled = true;
+    let currentAudio = null;
+    const ttsToggle = document.getElementById("tts-toggle");
+    ttsToggle.onclick = () => {
+      voiceOutEnabled = !voiceOutEnabled;
+      ttsToggle.textContent = voiceOutEnabled ? "VOICE OUT: ON" : "VOICE OUT: OFF";
+      if (!voiceOutEnabled && currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+    };
+
+    function playJarvisAudio(b64) {
+      if (!b64) return;
+      if (currentAudio) {
+        currentAudio.pause();
+      }
+      currentAudio = new Audio("data:audio/mp3;base64," + b64);
+      currentAudio.play().catch((err) => {
+        addFeed("Audio autoplay blocked by browser: click anywhere in HUD first.");
+      });
+    }
+
     const micBtn = document.getElementById("mic-btn");
     micBtn.onclick = () => {
       if (micBtn.disabled) return;
+      if (currentAudio) { currentAudio.pause(); currentAudio = null; }
       micBtn.disabled = true;
       micBtn.textContent = "Listening...";
       ws.send(JSON.stringify({ type: "voice_turn" }));
@@ -378,14 +403,17 @@
     const origOnMessage = ws.onmessage;
     ws.onmessage = (ev) => {
       const data = JSON.parse(ev.data);
-      if (data.type === "voice_status") {
+      if (data.type === "reply") {
+        addMessage(data.text, "jarvis");
+        if (data.audio_b64) {
+          playJarvisAudio(data.audio_b64);
+        }
+      } else if (data.type === "voice_status") {
         if (data.state === "listening") {
           micBtn.disabled = true;
           micBtn.textContent = "Listening...";
         } else if (data.state === "transcribing") {
           micBtn.textContent = "Thinking...";
-        } else if (data.state === "speaking") {
-          micBtn.textContent = "Speaking...";
         } else {
           micBtn.disabled = false;
           micBtn.textContent = "Mic";
@@ -400,5 +428,6 @@
   </script>
 </body>
 </html>
+
 
 
