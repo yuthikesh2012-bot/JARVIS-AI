@@ -8,13 +8,13 @@ if sys.stdout is None or sys.stderr is None:
         sys.stdout = _hud_log
     if sys.stderr is None:
         sys.stderr = _hud_log
+
 import asyncio
 import subprocess
 import traceback
 import uuid
 import webbrowser
 from contextlib import asynccontextmanager
-from pathlib import Path
 from typing import Any, Dict
 import psutil
 import uvicorn
@@ -48,6 +48,20 @@ class HUDController:
         self.pending_approvals: Dict[str, asyncio.Future[bool]] = {}
         self.stop_event = asyncio.Event()
         self.bg_tasks: list[asyncio.Task] = []
+        self._audio_io = None
+        self._stt = None
+        self._tts = None
+
+    def _ensure_voice_pipeline(self):
+        if self._audio_io is None:
+            from jarvis.voice.input.audio_io import FullDuplexAudio
+            from jarvis.voice.stt.whisper_stt import WhisperSTT
+            from jarvis.voice.tts.kokoro_tts import VoiceSynthesizer
+
+            self._audio_io = FullDuplexAudio()
+            self._audio_io.calibrate_noise_floor(duration=0.6)
+            self._stt = WhisperSTT("tiny.en")
+            self._tts = VoiceSynthesizer(self._audio_io, voice="en-GB-RyanNeural")
 
     async def web_approval_callback(self, tool_name: str, arguments: Dict[str, Any], risk: str) -> bool:
         if self.active_ws is None:
@@ -141,7 +155,9 @@ async def websocket_endpoint(ws: WebSocket):
                 text = msg.get("text", "").strip()
                 if text:
                     controller.memory.add_user(text)
-                    asyncio.create_task(_handle_chat(ws, text))
+                    asyncio.create_task(_handle_chat(ws, text, speak_reply=False))
+            elif mtype == "voice_turn" and controller.brain is not None:
+                asyncio.create_task(_handle_voice_turn(ws))
             elif mtype == "approval_response":
                 fut = controller.pending_approvals.get(msg.get("id", ""))
                 if fut and not fut.done():
@@ -150,7 +166,28 @@ async def websocket_endpoint(ws: WebSocket):
         if controller.active_ws is ws:
             controller.active_ws = None
 
-async def _handle_chat(ws: WebSocket, text: str) -> None:
+async def _handle_voice_turn(ws: WebSocket) -> None:
+    try:
+        await ws.send_json({"type": "voice_status", "state": "listening"})
+        await asyncio.to_thread(controller._ensure_voice_pipeline)
+        audio = await asyncio.to_thread(controller._audio_io.listen_utterance)
+        if audio is None:
+            await ws.send_json({"type": "voice_status", "state": "idle", "error": "No speech detected. Check Windows microphone privacy settings."})
+            return
+
+        await ws.send_json({"type": "voice_status", "state": "transcribing"})
+        transcript = await asyncio.to_thread(controller._stt.transcribe, audio)
+        if not transcript:
+            await ws.send_json({"type": "voice_status", "state": "idle", "error": "Could not transcribe audio clearly."})
+            return
+
+        await ws.send_json({"type": "user_transcript", "text": transcript})
+        controller.memory.add_user(transcript)
+        await _handle_chat(ws, transcript, speak_reply=True)
+    except Exception as exc:
+        await ws.send_json({"type": "voice_status", "state": "idle", "error": f"Mic error: {exc}"})
+
+async def _handle_chat(ws: WebSocket, text: str, speak_reply: bool = False) -> None:
     assert controller.brain is not None
     try:
         reply = await controller.brain.think(text, controller.memory.messages)
@@ -158,10 +195,13 @@ async def _handle_chat(ws: WebSocket, text: str) -> None:
         reply = f"System notice: encountered a transient error ({exc}). Please retry."
     controller.memory.add_assistant(reply)
     await ws.send_json({"type": "reply", "text": reply})
+    if speak_reply and controller._tts is not None:
+        await ws.send_json({"type": "voice_status", "state": "speaking"})
+        await asyncio.to_thread(controller._tts.speak, reply)
+    await ws.send_json({"type": "voice_status", "state": "idle"})
 
 def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     global HUD_URL
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
-

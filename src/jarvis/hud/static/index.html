@@ -366,25 +366,39 @@
       if (e.key === "Enter") sendPrompt();
     });
 
-    // Browser Web Speech API Mic button
-    const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+    // Local Whisper STT + Edge Neural TTS Mic button
     const micBtn = document.getElementById("mic-btn");
-    if (SpeechRec) {
-      const rec = new SpeechRec();
-      rec.lang = "en-US";
-      micBtn.onclick = () => { micBtn.textContent = "..."; rec.start(); };
-      rec.onresult = (e) => {
-        const transcript = e.results[0][0].transcript;
-        micBtn.textContent = "Mic";
-        micBtn.dataset.spoken = "1";
-        document.getElementById("prompt-input").value = transcript;
-        sendPrompt();
-      };
-      rec.onerror = () => { micBtn.textContent = "Mic"; };
-    } else {
-      micBtn.style.display = "none";
-    }
+    micBtn.onclick = () => {
+      if (micBtn.disabled) return;
+      micBtn.disabled = true;
+      micBtn.textContent = "Listening...";
+      ws.send(JSON.stringify({ type: "voice_turn" }));
+    };
+
+    const origOnMessage = ws.onmessage;
+    ws.onmessage = (ev) => {
+      const data = JSON.parse(ev.data);
+      if (data.type === "voice_status") {
+        if (data.state === "listening") {
+          micBtn.disabled = true;
+          micBtn.textContent = "Listening...";
+        } else if (data.state === "transcribing") {
+          micBtn.textContent = "Thinking...";
+        } else if (data.state === "speaking") {
+          micBtn.textContent = "Speaking...";
+        } else {
+          micBtn.disabled = false;
+          micBtn.textContent = "Mic";
+          if (data.error) addFeed(data.error);
+        }
+      } else if (data.type === "user_transcript") {
+        addMessage(data.text, "user");
+      } else {
+        origOnMessage(ev);
+      }
+    };
   </script>
 </body>
 </html>
+
 
