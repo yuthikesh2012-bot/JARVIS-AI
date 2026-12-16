@@ -7,7 +7,7 @@ from jarvis.security.authorization.policy_engine import PolicyEngine
 
 def test_permissions_yaml_loads_all_23_tools():
     perms = settings.load_permissions()
-    tools = perms.get("tools", perms)
+    tools = perms.tools
     expected = {
         "write_workspace_code",
         "read_workspace_code",
@@ -58,3 +58,4 @@ def test_code_server_write_read_and_run(tmp_path, monkeypatch):
     res = code_server.run_python_sandbox("calc.py", timeout_seconds=5)
     assert res["returncode"] == 0
     assert res["stdout"].strip() == "42"
+
