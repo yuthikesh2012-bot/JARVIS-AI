@@ -145,7 +145,7 @@ async def lifespan(app: FastAPI):
         ]
         tools = await controller.mcp_manager.list_tools()
         print(f"[HUD] Connected {len(tools)} MCP tools. Launching standalone window at {HUD_URL}...")
-        asyncio.get_running_loop().call_later(0.6, _open_standalone_hud, HUD_URL)
+        asyncio.get_running_loop().call_later(0.15, _open_standalone_hud, HUD_URL)
     except Exception:
         traceback.print_exc()
         raise
@@ -199,7 +199,7 @@ async def websocket_endpoint(ws: WebSocket):
 
 async def _handle_voice_turn(ws: WebSocket, from_wake: bool = False) -> None:
     controller._voice_turn_active = True
-    controller.wake_listener.paused = True
+    await asyncio.to_thread(controller.wake_listener.pause_and_wait)
     try:
         if from_wake:
             await ws.send_json({"type": "proactive", "text": "[WAKE WORD] 'Hey Jarvis' detected — listening..."})
@@ -249,3 +249,4 @@ def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
+

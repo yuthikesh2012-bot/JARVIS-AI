@@ -53,12 +53,14 @@ class MCPClientManager:
     async def connect_default_servers(self) -> None:
         self._cached_tools.clear()
         self.tool_to_server.clear()
-        await self.connect_server("system", "jarvis.mcp_hub.internal_servers.system_server")
-        await self.connect_server("memory", "jarvis.mcp_hub.internal_servers.memory_server")
-        await self.connect_server("os_web", "jarvis.mcp_hub.internal_servers.os_web_server")
-        await self.connect_server("code", "jarvis.mcp_hub.internal_servers.code_server")
-        await self.connect_server("automation", "jarvis.mcp_hub.internal_servers.automation_server")
-        await self.connect_server("screen", "jarvis.mcp_hub.internal_servers.screen_server")
+        await asyncio.gather(
+            self.connect_server("system", "jarvis.mcp_hub.internal_servers.system_server"),
+            self.connect_server("memory", "jarvis.mcp_hub.internal_servers.memory_server"),
+            self.connect_server("os_web", "jarvis.mcp_hub.internal_servers.os_web_server"),
+            self.connect_server("code", "jarvis.mcp_hub.internal_servers.code_server"),
+            self.connect_server("automation", "jarvis.mcp_hub.internal_servers.automation_server"),
+            self.connect_server("screen", "jarvis.mcp_hub.internal_servers.screen_server"),
+        )
 
     async def list_tools(self) -> List[Dict[str, Any]]:
         return self._cached_tools
@@ -87,4 +89,5 @@ class MCPClientManager:
 
     async def close(self) -> None:
         await self.exit_stack.aclose()
+
 
