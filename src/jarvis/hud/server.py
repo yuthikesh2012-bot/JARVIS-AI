@@ -21,8 +21,17 @@ from typing import Any, Dict
 import edge_tts
 import psutil
 import uvicorn
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
+
+VAULT_DIR = Path("./data/knowledge_vault").resolve()
+VAULT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+class VaultUploadRequest(BaseModel):
+    filename: str
+    content_b64: str
 from jarvis.automation.scheduler_engine import ProactiveEngine
 from jarvis.brain.context.context_compactor import ConversationMemory
 from jarvis.brain.llm.model_router import TieredBrain
@@ -162,6 +171,41 @@ app = FastAPI(title="J.A.R.V.I.S. HUD", lifespan=lifespan)
 async def index():
     return FileResponse(STATIC_DIR / "index.html")
 
+
+@app.get("/api/vault/files")
+async def list_vault_files():
+    files = []
+    for p in sorted(VAULT_DIR.iterdir(), key=lambda x: x.stat().st_mtime, reverse=True):
+        if p.is_file():
+            files.append({"name": p.name, "size_kb": round(p.stat().st_size / 1024, 1)})
+    return {"files": files}
+
+
+@app.post("/api/vault/upload")
+async def upload_vault_file(payload: VaultUploadRequest):
+    safe_name = Path(payload.filename).name
+    if not safe_name:
+        raise HTTPException(status_code=400, detail="Invalid filename.")
+    ext = Path(safe_name).suffix.lower()
+    if ext not in {".txt", ".md", ".py", ".json", ".csv", ".pdf", ".log"}:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type: {ext}")
+
+    raw_bytes = base64.b64decode(payload.content_b64)
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="File exceeds 5 MB limit.")
+
+    target = VAULT_DIR / safe_name
+    target.write_bytes(raw_bytes)
+
+    ingest_status = "Saved to Knowledge Vault."
+    try:
+        res = await controller.mcp_manager.call_tool("ingest_document", {"file_path": str(target)})
+        ingest_status = str(res)
+    except Exception as exc:
+        ingest_status = f"Saved to vault (index note: {exc})"
+
+    return {"status": "ok", "filename": safe_name, "detail": ingest_status}
+
 @app.websocket("/ws")
 async def websocket_endpoint(ws: WebSocket):
     await ws.accept()
@@ -249,4 +293,5 @@ def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
+
 
