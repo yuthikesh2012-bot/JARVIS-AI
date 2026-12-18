@@ -1,9 +1,9 @@
-# J.A.R.V.I.S. ? Local/Cloud Autonomous AI Assistant
+﻿# J.A.R.V.I.S. ? Local/Cloud Autonomous AI Assistant
 
 ![CI](https://github.com/yuthikesh2012-bot/JARVIS-AI/actions/workflows/ci.yml/badge.svg)
 ![Python](https://img.shields.io/badge/Python-3.13%2B-3776AB?logo=python&logoColor=white)
 ![MCP](https://img.shields.io/badge/MCP-28%20Tools%20%7C%208%20Servers-ef4444)
-![Tests](https://img.shields.io/badge/pytest-21%20passing-22c55e)
+![Tests](https://img.shields.io/badge/pytest-25%20passing-22c55e)
 
 A production-grade, voice-enabled desktop AI assistant built with Python `asyncio`, Model Context Protocol (MCP), tiered Gemini + Ollama failover, hybrid SQLite RAG memory, and a dark red-and-black glassmorphic Tactical HUD.
 
@@ -71,3 +71,4 @@ pytest -v
 
 ## Author
 Created and maintained by **Kommoju Hemayuthikesh Babu (Yuthikesh)**.
+
