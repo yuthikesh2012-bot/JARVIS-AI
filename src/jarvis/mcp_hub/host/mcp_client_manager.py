@@ -1,4 +1,5 @@
-﻿import asyncio
+﻿from jarvis.mcp_hub.host.external_loader import load_external_mcp_configs
+import asyncio
 import os
 import sys
 from contextlib import AsyncExitStack
@@ -62,6 +63,7 @@ class MCPClientManager:
         await self.connect_server("screen", "jarvis.mcp_hub.internal_servers.screen_server")
         await self.connect_server("iot", "jarvis.mcp_hub.internal_servers.iot_server")
         await self.connect_server("macro", "jarvis.mcp_hub.internal_servers.macro_server")
+        await self.connect_external_servers()
 
     async def list_tools(self) -> List[Dict[str, Any]]:
         return self._cached_tools
@@ -96,3 +98,26 @@ class MCPClientManager:
 
 
 
+
+    async def connect_external_servers(self, config_path: str = "config/external_mcp.yaml") -> None:
+        from mcp import StdioServerParameters
+        from mcp.client.session import ClientSession
+        from mcp.client.stdio import stdio_client
+        import os
+
+        for cfg in load_external_mcp_configs(config_path):
+            if cfg.name in self.sessions:
+                continue
+            try:
+                merged_env = {**os.environ, **cfg.env}
+                params = StdioServerParameters(command=cfg.command, args=cfg.args, env=merged_env)
+                read, write = await self.exit_stack.enter_async_context(stdio_client(params))
+                session = await self.exit_stack.enter_async_context(ClientSession(read, write))
+                await session.initialize()
+                self.sessions[cfg.name] = session
+                tools_resp = await session.list_tools()
+                for tool in tools_resp.tools:
+                    self.tool_to_server[tool.name] = cfg.name
+                print(f"  [MCP] Connected external plugin: {cfg.name} ({len(tools_resp.tools)} tools)")
+            except Exception as exc:
+                print(f"  [MCP] Skipping external plugin '{cfg.name}': {exc}")

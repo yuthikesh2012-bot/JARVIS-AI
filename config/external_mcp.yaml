@@ -1,0 +1,8 @@
+﻿# External community MCP servers loaded dynamically at startup.
+# Set enabled: true on any server you want J.A.R.V.I.S. to connect to.
+servers:
+  - name: example_filesystem
+    enabled: false
+    command: npx
+    args: ["-y", "@modelcontextprotocol/server-filesystem", "./data/workspace"]
+    env: {}
