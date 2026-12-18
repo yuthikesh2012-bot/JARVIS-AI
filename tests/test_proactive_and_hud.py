@@ -15,7 +15,7 @@ def test_proactive_engine_vitals_returns_list():
 
 
 def test_hud_fastapi_routes_registered():
-    routes = {route.path for route in app.routes}
+    routes = {route.path for route in app.routes if hasattr(route, "path")}
     assert "/" in routes
     assert "/ws" in routes
     assert "/api/vault/files" in routes
@@ -27,3 +27,4 @@ def test_vault_rejects_unsupported_extension():
     b64 = base64.b64encode(b"binary").decode("ascii")
     res = client.post("/api/vault/upload", json={"filename": "malware.exe", "content_b64": b64})
     assert res.status_code == 400
+
