@@ -1,4 +1,5 @@
-﻿from jarvis.hud.inspector_api import router as inspector_router
+﻿from jarvis.hud.biometric_api import router as biometric_router
+from jarvis.hud.inspector_api import router as inspector_router
 import sys
 from pathlib import Path
 
@@ -168,6 +169,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="J.A.R.V.I.S. HUD", lifespan=lifespan)
 app.include_router(inspector_router)
+app.include_router(biometric_router)
 
 @app.get("/")
 async def index():
@@ -295,6 +297,7 @@ def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
+
 
 
 
