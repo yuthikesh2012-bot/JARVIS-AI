@@ -237,13 +237,14 @@
         <div class="log-item">automation_server • Proactive Scheduler</div>
         <div class="log-item">screen_server • Multimodal Display Vision</div>
         <div class="log-item">iot_server • Arduino Serial & Webhooks</div>
+        <div class="log-item">macro_server • Custom Voice Routines</div>
       </div>
     </section>
 
     <section class="card">
       <div class="card-title">Neural Command Interface</div>
       <div class="card-body" id="chat-log">
-        <div class="msg jarvis">Good day, Yuthikesh. All 26 MCP tools and proactive watchdogs are online. How may I assist you?</div>
+        <div class="msg jarvis">Good day, Yuthikesh. All 28 MCP tools and proactive watchdogs are online. How may I assist you?</div>
       </div>
       <div class="input-row">
         <input type="text" id="prompt-input" placeholder="Issue a command to J.A.R.V.I.S..." autocomplete="off" />
@@ -317,7 +318,7 @@
       auditFeed.prepend(div);
     }
 
-    ws.onopen = () => { connBadge.textContent = "ONLINE • 26 TOOLS"; };
+    ws.onopen = () => { connBadge.textContent = "ONLINE • 28 TOOLS"; };
     ws.onclose = () => { connBadge.textContent = "DISCONNECTED"; };
 
     ws.onmessage = (ev) => {
@@ -520,6 +521,7 @@
   </script>
 </body>
 </html>
+
 
 
 

@@ -76,6 +76,12 @@ tools:
   trigger_iot_webhook:
     risk: high
     description: "Send an HTTP POST webhook payload to a local network IoT device"
+  list_macros:
+    risk: low
+    description: "List all configured multi-step workflow macros from config/macros.yaml"
+  run_macro:
+    risk: high
+    description: "Execute a named multi-step workflow macro (commands and URLs)"
   schedule_task:
     risk: low
     description: "Schedule a timed reminder or recurring background task"
@@ -85,6 +91,7 @@ tools:
   cancel_scheduled_task:
     risk: low
     description: "Cancel a scheduled task by ID"
+
 
 
 

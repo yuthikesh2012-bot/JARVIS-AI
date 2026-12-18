@@ -1,0 +1,22 @@
+﻿macros:
+  dev_mode:
+    description: "Open VS Code in JARVIS-AI and open GitHub repo in browser"
+    steps:
+      - type: command
+        value: "code ."
+      - type: url
+        value: "https://github.com/yuthikesh2012-bot/JARVIS-AI"
+
+  git_check:
+    description: "Check current Git branch, status, and last 3 commits"
+    steps:
+      - type: command
+        value: "git status -sb"
+      - type: command
+        value: "git log -n 3 --oneline"
+
+  system_briefing:
+    description: "Run pytest suite to verify J.A.R.V.I.S. health"
+    steps:
+      - type: command
+        value: "pytest -q"
