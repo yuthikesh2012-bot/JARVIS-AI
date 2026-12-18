@@ -1,4 +1,5 @@
-﻿import time
+﻿import json
+import time
 from typing import Any, Dict, List
 import httpx
 from mcp.server.mcpserver import MCPServer
@@ -53,11 +54,16 @@ def send_serial_command(
 
 
 @mcp.tool()
-def trigger_iot_webhook(url: str, payload: Dict[str, Any] | None = None) -> Dict[str, Any]:
-    """Send an HTTP POST JSON payload to a local smart-home or IoT webhook endpoint."""
+def trigger_iot_webhook(url: str, payload_json: str = "{}") -> Dict[str, Any]:
+    """Send an HTTP POST JSON payload (as a JSON string) to a local smart-home or IoT webhook endpoint."""
+    try:
+        data = json.loads(payload_json) if payload_json.strip() else {}
+    except json.JSONDecodeError as exc:
+        return {"status": "error", "url": url, "detail": f"Invalid JSON payload: {exc}"}
+
     try:
         with httpx.Client(timeout=5.0) as client:
-            resp = client.post(url, json=payload or {})
+            resp = client.post(url, json=data)
             return {
                 "status": "ok",
                 "http_code": resp.status_code,
