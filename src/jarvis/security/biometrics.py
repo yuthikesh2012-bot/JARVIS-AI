@@ -5,24 +5,32 @@ from typing import Any, Dict
 BIOMETRICS_DIR = Path("data/biometrics")
 FACE_MODEL_PATH = BIOMETRICS_DIR / "face_model.yml"
 
+_WIN_HELLO_PS = """
+Add-Type -AssemblyName System.Runtime.WindowsRuntime
+$asTaskGeneric = $null
+foreach ($m in [System.WindowsRuntimeSystemExtensions].GetMethods()) {
+    if ($m.Name -eq 'AsTask' -and $m.GetParameters().Count -eq 1 -and $m.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1') {
+        $asTaskGeneric = $m
+        break
+    }
+}
+Function Await($WinRtTask, $ResultType) {
+    $asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
+    $netTask = $asTask.Invoke($null, @($WinRtTask))
+    $null = $netTask.Wait(-1)
+    return $netTask.Result
+}
+$null = [Windows.Security.Credentials.UI.UserConsentVerifier,Windows.Security.Credentials.UI,ContentType=WindowsRuntime]
+$op = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync("__REASON__")
+$res = Await $op ([Windows.Security.Credentials.UI.UserConsentVerificationResult])
+Write-Output $res.ToString()
+"""
+
 
 def verify_windows_hello(reason: str = "Authenticate to unlock J.A.R.V.I.S.") -> Dict[str, Any]:
     """Trigger native Windows Hello (Fingerprint / IR Face / PIN) via WinRT."""
     safe_reason = reason.replace('"', "'")
-    ps_script = f"""
-Add-Type -AssemblyName System.Runtime.WindowsRuntime
-$asTaskGeneric = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object {{
-    $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1'
-}})[0]
-Function Await($WinRtTask, $ResultType) {{$asTask = $asTaskGeneric.MakeGenericMethod($ResultType)
-    $netTask =$asTask.Invoke($null, @($WinRtTask))
-    $netTask.Wait(-1) \vert{} Out-Null$netTask.Result
-}}
-[Windows.Security.Credentials.UI.UserConsentVerifier,Windows.Security.Credentials.UI,ContentType=WindowsRuntime] | Out-Null
-$op = [Windows.Security.Credentials.UI.UserConsentVerifier]::RequestVerificationAsync("{safe_reason}")
-$res = Await$op ([Windows.Security.Credentials.UI.UserConsentVerificationResult])
-Write-Output $res.ToString()
-"""
+    ps_script = _WIN_HELLO_PS.replace("__REASON__", safe_reason)
     try:
         proc = subprocess.run(
             ["powershell", "-NoProfile", "-Command", ps_script],
