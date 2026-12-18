@@ -28,9 +28,34 @@ class TieredBrain:
             return self.settings.smart_model
         return self.settings.fast_model
 
+    @classmethod
+    def _sanitize_schema(cls, obj: Any) -> Any:
+        if isinstance(obj, dict):
+            return {
+                k: cls._sanitize_schema(v)
+                for k, v in obj.items()
+                if k not in {"$schema", "additionalProperties", "additional_properties"}
+            }
+        if isinstance(obj, list):
+            return [cls._sanitize_schema(item) for item in obj]
+        return obj
+
     async def _get_gemini_tools(self) -> List[types.Tool]:
         if self._cached_gemini_tools is not None:
             return self._cached_gemini_tools
+        mcp_tools = await self.mcp_manager.list_tools()
+        declarations = []
+        for tool in mcp_tools:
+            schema = self._sanitize_schema(dict(tool["input_schema"]))
+            declarations.append(
+                types.FunctionDeclaration(
+                    name=tool["name"],
+                    description=tool["description"],
+                    parameters=schema,
+                )
+            )
+        self._cached_gemini_tools = [types.Tool(function_declarations=declarations)] if declarations else []
+        return self._cached_gemini_tools
         mcp_tools = await self.mcp_manager.list_tools()
         declarations = []
         for tool in mcp_tools:
@@ -137,5 +162,6 @@ class TieredBrain:
                 return res.json()["message"]["content"]
         except Exception as exc:
             return f"All cloud models are temporarily overloaded and local Ollama fallback is offline ({exc})."
+
 
 
