@@ -236,6 +236,7 @@
         <div class="log-item">code_server • Isolated Python Sandbox</div>
         <div class="log-item">automation_server • Proactive Scheduler</div>
         <div class="log-item">screen_server • Multimodal Display Vision</div>
+        <div class="log-item">iot_server • Arduino Serial & Webhooks</div>
       </div>
     </section>
 
@@ -316,7 +317,7 @@
       auditFeed.prepend(div);
     }
 
-    ws.onopen = () => { connBadge.textContent = "ONLINE • 23 TOOLS"; };
+    ws.onopen = () => { connBadge.textContent = "ONLINE • 26 TOOLS"; };
     ws.onclose = () => { connBadge.textContent = "DISCONNECTED"; };
 
     ws.onmessage = (ev) => {
@@ -519,6 +520,7 @@
   </script>
 </body>
 </html>
+
 
 
 

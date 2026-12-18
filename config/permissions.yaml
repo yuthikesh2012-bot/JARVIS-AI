@@ -67,6 +67,15 @@ tools:
   analyze_screen:
     risk: medium
     description: "Capture the current screen and visually analyze it with Gemini multimodal vision"
+  list_serial_ports:
+    risk: low
+    description: "List connected USB serial / COM ports for microcontrollers"
+  send_serial_command:
+    risk: high
+    description: "Send a raw serial command string to a connected Arduino or COM device"
+  trigger_iot_webhook:
+    risk: high
+    description: "Send an HTTP POST webhook payload to a local network IoT device"
   schedule_task:
     risk: low
     description: "Schedule a timed reminder or recurring background task"
@@ -76,5 +85,6 @@ tools:
   cancel_scheduled_task:
     risk: low
     description: "Cancel a scheduled task by ID"
+
 
 

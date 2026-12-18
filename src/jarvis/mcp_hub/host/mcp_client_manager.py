@@ -61,6 +61,7 @@ class MCPClientManager:
             self.connect_server("code", "jarvis.mcp_hub.internal_servers.code_server"),
             self.connect_server("automation", "jarvis.mcp_hub.internal_servers.automation_server"),
             self.connect_server("screen", "jarvis.mcp_hub.internal_servers.screen_server"),
+            self.connect_server("iot", "jarvis.mcp_hub.internal_servers.iot_server"),
         )
 
     async def list_tools(self) -> List[Dict[str, Any]]:
@@ -90,6 +91,7 @@ class MCPClientManager:
 
     async def close(self) -> None:
         await self.exit_stack.aclose()
+
 
 
 
