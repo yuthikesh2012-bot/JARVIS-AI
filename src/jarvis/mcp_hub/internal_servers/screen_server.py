@@ -1,80 +1,102 @@
-﻿import os
-from datetime import datetime
+﻿import base64
+import os
 from pathlib import Path
+from typing import Any, Dict
+import httpx
 from dotenv import load_dotenv
 from google import genai
-from google.genai import errors, types
+from google.genai import types
 from mcp.server.mcpserver import MCPServer
 
 load_dotenv(".env")
 mcp = MCPServer("jarvis-screen-vision")
 
-CAPTURE_DIR = Path("./data/captures").resolve()
-CAPTURE_DIR.mkdir(parents=True, exist_ok=True)
+SCREEN_DIR = Path("./data/screenshots").resolve()
+SCREEN_DIR.mkdir(parents=True, exist_ok=True)
 
-def _grab_resized_png(max_width: int = 1440) -> tuple[Path, int, int]:
-    import mss
-    from PIL import Image
 
-    with mss.mss() as sct:
-        monitor = sct.monitors[1]
-        raw = sct.grab(monitor)
-        img = Image.frombytes("RGB", raw.size, raw.bgra, "raw", "BGRX")
+def _capture_to_file(filename: str = "latest_screen.png") -> Path:
+    from PIL import ImageGrab
 
-    if img.width > max_width:
-        ratio = max_width / float(img.width)
-        img = img.resize((max_width, int(img.height * ratio)), Image.Resampling.LANCZOS)
+    safe_name = Path(filename).name or "latest_screen.png"
+    out_path = SCREEN_DIR / safe_name
+    img = ImageGrab.grab()
+    img.save(out_path, format="PNG")
+    return out_path
 
-    out_path = CAPTURE_DIR / "latest_screen.png"
-    img.save(out_path, format="PNG", optimize=True)
-    return out_path, img.width, img.height
 
-@mcp.tool()
-def capture_screen() -> dict:
-    """Capture the primary desktop monitor to ./data/captures/latest_screen.png."""
-    path, w, h = _grab_resized_png()
-    return {
-        "status": "captured",
-        "path": str(path),
-        "resolution": f"{w}x{h}",
-        "timestamp": datetime.now().isoformat(timespec="seconds"),
-    }
-
-@mcp.tool()
-def analyze_screen(question: str = "Describe what is currently visible on the screen and highlight any errors or key details.") -> str:
-    """Capture the current screen and analyze its visual contents using Gemini multimodal vision."""
+def _analyze_with_gemini(img_bytes: bytes, prompt: str) -> str:
     api_key = os.getenv("GEMINI_API_KEY", "")
     if not api_key or api_key == "paste_your_aistudio_key_here":
-        return "Screen vision requires a valid GEMINI_API_KEY in .env."
+        raise RuntimeError("GEMINI_API_KEY not configured")
 
-    path, _, _ = _grab_resized_png()
-    image_bytes = path.read_bytes()
-
+    model_id = os.getenv("FAST_MODEL", "gemini-3.5-flash-lite")
     client = genai.Client(api_key=api_key)
-    models = [
-        os.getenv("SMART_MODEL", "gemini-4-hydrogen"),
-        os.getenv("FAST_MODEL", "gemini-3.5-flash-lite"),
-    ]
+    response = client.models.generate_content(
+        model=model_id,
+        contents=[
+            types.Part.from_bytes(data=img_bytes, mime_type="image/png"),
+            prompt,
+        ],
+    )
+    return (response.text or "").strip() or "(No visual description returned)"
 
-    last_err = None
-    for model_id in dict.fromkeys(models):
+
+def _analyze_with_ollama_vision(img_bytes: bytes, prompt: str) -> str:
+    base_url = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
+    vision_model = os.getenv("OLLAMA_VISION_MODEL", "llama3.2-vision")
+    img_b64 = base64.b64encode(img_bytes).decode("ascii")
+
+    with httpx.Client(timeout=60.0) as client:
+        res = client.post(
+            f"{base_url}/api/chat",
+            json={
+                "model": vision_model,
+                "messages": [{"role": "user", "content": prompt, "images": [img_b64]}],
+                "stream": False,
+            },
+        )
+        res.raise_for_status()
+        return res.json()["message"]["content"].strip()
+
+
+@mcp.tool()
+def capture_screen(filename: str = "latest_screen.png") -> Dict[str, Any]:
+    """Capture the current desktop screen and save it to ./data/screenshots."""
+    try:
+        path = _capture_to_file(filename)
+        return {"status": "ok", "path": str(path)}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+
+
+@mcp.tool()
+def analyze_screen(prompt: str = "Briefly describe what is currently on my screen.") -> Dict[str, Any]:
+    """Capture the current screen and analyze it using Gemini vision with automatic Ollama local vision fallback."""
+    try:
+        path = _capture_to_file("latest_screen.png")
+        img_bytes = path.read_bytes()
+    except Exception as exc:
+        return {"status": "error", "detail": f"Screen capture failed: {exc}"}
+
+    try:
+        analysis = _analyze_with_gemini(img_bytes, prompt)
+        return {"status": "ok", "provider": "gemini", "path": str(path), "analysis": analysis}
+    except Exception as gemini_err:
         try:
-            response = client.models.generate_content(
-                model=model_id,
-                contents=[
-                    types.Part.from_bytes(data=image_bytes, mime_type="image/png"),
-                    f"You are J.A.R.V.I.S., engineered by Yuthikesh. Answer concisely based on this screenshot: {question}",
-                ],
-                config=types.GenerateContentConfig(temperature=0.2),
-            )
-            return response.text or "No visual analysis returned."
-        except (errors.ServerError, errors.APIError) as exc:
-            last_err = exc
-            if getattr(exc, "code", 0) in {429, 500, 502, 503, 504}:
-                continue
-            raise
+            analysis = _analyze_with_ollama_vision(img_bytes, prompt)
+            return {
+                "status": "ok",
+                "provider": "ollama-vision",
+                "path": str(path),
+                "analysis": analysis,
+            }
+        except Exception as ollama_err:
+            return {
+                "status": "error",
+                "detail": f"Gemini vision failed ({gemini_err}) and local Ollama vision failed ({ollama_err}).",
+            }
 
-    return f"Vision analysis temporarily unavailable due to API load ({last_err})."
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")
