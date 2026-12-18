@@ -1,4 +1,5 @@
-﻿import sys
+﻿from jarvis.hud.inspector_api import router as inspector_router
+import sys
 from pathlib import Path
 
 if sys.stdout is None or sys.stderr is None:
@@ -166,6 +167,7 @@ async def lifespan(app: FastAPI):
     await controller.mcp_manager.close()
 
 app = FastAPI(title="J.A.R.V.I.S. HUD", lifespan=lifespan)
+app.include_router(inspector_router)
 
 @app.get("/")
 async def index():
@@ -293,5 +295,6 @@ def launch_hud(host: str = "127.0.0.1", port: int = 8765) -> None:
     HUD_URL = f"http://{host}:{port}"
     print(f"Starting J.A.R.V.I.S. Tactical HUD server on {HUD_URL}...")
     uvicorn.run(app, host=host, port=port, log_level="info")
+
 
 
