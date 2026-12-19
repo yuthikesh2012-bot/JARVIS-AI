@@ -19,13 +19,13 @@ ALLOWED_APPS: Dict[str, List[str]] = {
 
 @mcp.tool()
 def launch_application(app_name: str) -> str:
-    """Launch a whitelisted Windows application (notepad, calculator, explorer, chrome, edge, vscode, terminal)."""
-    key = app_name.strip().lower()
-    if key not in ALLOWED_APPS:
-        return f"Application '{app_name}' is not in the allowed whitelist: {list(ALLOWED_APPS.keys())}"
-    subprocess.Popen(ALLOWED_APPS[key], shell=False)
-    time.sleep(0.8)
-    return f"Launched {key}."
+    """Launch any installed Windows application (Spotify, WhatsApp, etc.) via apps_server."""
+    from jarvis.mcp_hub.internal_servers.apps_server import launch_app
+    res = launch_app(app_name)
+    if res.get("status") == "ok":
+        return f"Launched {res.get('app', app_name)}."
+    return f"Failed to launch '{app_name}': {res.get('detail', 'Unknown error')}"
+
 
 @mcp.tool()
 def inspect_active_window(max_controls: int = 35) -> dict:
