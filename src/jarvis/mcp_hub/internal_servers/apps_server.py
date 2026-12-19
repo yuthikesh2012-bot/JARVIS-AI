@@ -292,5 +292,33 @@ def close_app(app_name: str, force: bool = False) -> Dict[str, Any]:
     }
 
 
+
+@mcp.tool()
+def play_spotify(query: str = "") -> Dict[str, Any]:
+    """Play/resume Spotify, or open Spotify directly to a song/artist search."""
+    import time
+    from urllib.parse import quote
+
+    q = query.strip()
+    try:
+        is_running = any((proc.info.get("name") or "").lower() == "spotify.exe" for proc in psutil.process_iter(["name"]))
+        if q:
+            subprocess.Popen(["cmd", "/c", "start", "", f"spotify:search:{quote(q)}"])
+            time.sleep(2.5 if not is_running else 1.2)
+            win = _find_window("spotify")
+            if win:
+                if win.isMinimized:
+                    win.restore()
+                win.activate()
+            return {"status": "ok", "action": "search", "query": q, "detail": f"Opened Spotify search for '{q}'."}
+        else:
+            if not is_running:
+                subprocess.Popen(["cmd", "/c", "start", "", "spotify:"])
+                time.sleep(3.0)
+            media_control("play_pause")
+            return {"status": "ok", "action": "play_pause", "detail": "Triggered Spotify playback."}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
+
 if __name__ == "__main__":
     mcp.run(transport="stdio")
