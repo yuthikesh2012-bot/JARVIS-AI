@@ -1,8 +1,10 @@
 ﻿import ctypes
+import json
 import os
 import subprocess
 from pathlib import Path
 from typing import Any, Dict, List
+import psutil
 from mcp.server.mcpserver import MCPServer
 
 mcp = MCPServer("jarvis-app-connections")
@@ -15,14 +17,46 @@ MEDIA_KEYS = {
 }
 
 APP_ALIASES = {
+    "whatsapp": ["cmd", "/c", "start", "", "whatsapp:"],
+    "spotify": ["cmd", "/c", "start", "", "spotify:"],
     "vscode": ["code"],
     "chrome": ["cmd", "/c", "start", "", "chrome"],
+    "brave": ["cmd", "/c", "start", "", "brave"],
     "edge": ["cmd", "/c", "start", "", "msedge"],
-    "spotify": ["cmd", "/c", "start", "", "spotify:"],
+    "discord": ["cmd", "/c", "start", "", "discord:"],
     "terminal": ["wt"],
     "notepad": ["notepad"],
     "calculator": ["calc"],
     "explorer": ["explorer"],
+    "settings": ["cmd", "/c", "start", "", "ms-settings:"],
+    "taskmgr": ["taskmgr"],
+}
+
+PROCESS_ALIASES = {
+    "vscode": ["code.exe"],
+    "edge": ["msedge.exe"],
+    "chrome": ["chrome.exe"],
+    "brave": ["brave.exe"],
+    "whatsapp": ["whatsapp.exe", "whatsapp.root.exe"],
+    "spotify": ["spotify.exe"],
+    "discord": ["discord.exe"],
+    "terminal": ["windowsterminal.exe"],
+    "notepad": ["notepad.exe"],
+    "calculator": ["calculatorapp.exe", "calc.exe"],
+}
+
+PROTECTED_PROCESSES = {
+    "system",
+    "system idle process",
+    "registry",
+    "smss.exe",
+    "csrss.exe",
+    "wininit.exe",
+    "services.exe",
+    "lsass.exe",
+    "svchost.exe",
+    "dwm.exe",
+    "explorer.exe",
 }
 
 
@@ -34,6 +68,39 @@ def _find_window(title_query: str):
         if win.title and q in win.title.lower():
             return win
     return None
+
+
+def _query_installed_apps() -> List[Dict[str, str]]:
+    """Query Windows Start Menu / UWP installed apps via Get-StartApps."""
+    proc = subprocess.run(
+        ["powershell", "-NoProfile", "-Command", "Get-StartApps | ConvertTo-Json -Compress"],
+        capture_output=True,
+        text=True,
+        timeout=15,
+    )
+    if proc.returncode != 0 or not proc.stdout.strip():
+        return []
+    raw = json.loads(proc.stdout)
+    if isinstance(raw, dict):
+        raw = [raw]
+    return [
+        {"name": str(item.get("Name", "")), "app_id": str(item.get("AppID", ""))}
+        for item in raw
+        if item.get("Name") and item.get("AppID")
+    ]
+
+
+@mcp.tool()
+def list_installed_apps(query: str = "", limit: int = 40) -> Dict[str, Any]:
+    """List installed Windows applications (Store/UWP and desktop), optionally filtered by name."""
+    try:
+        apps = _query_installed_apps()
+        q = query.strip().lower()
+        if q:
+            apps = [a for a in apps if q in a["name"].lower()]
+        return {"status": "ok", "count": len(apps), "apps": apps[: max(1, min(limit, 200))]}
+    except Exception as exc:
+        return {"status": "error", "detail": str(exc)}
 
 
 @mcp.tool()
@@ -146,17 +213,83 @@ def open_vscode_workspace(folder_path: str) -> Dict[str, Any]:
 
 @mcp.tool()
 def launch_app(app_name: str) -> Dict[str, Any]:
-    """Launch a known Windows application alias or executable/URL."""
-    key = app_name.strip().lower()
+    """Launch any installed Windows application by alias, Start Menu name, or executable/URL."""
+    raw = app_name.strip()
+    key = raw.lower()
     cmd = APP_ALIASES.get(key)
     try:
         if cmd:
             subprocess.Popen(cmd)
-        else:
-            os.startfile(app_name.strip())
-        return {"status": "ok", "app": app_name.strip()}
+            return {"status": "ok", "app": raw, "method": "alias"}
+
+        # Dynamic lookup across all installed Windows apps
+        installed = _query_installed_apps()
+        match = next((a for a in installed if a["name"].lower() == key), None) or next(
+            (a for a in installed if key in a["name"].lower()), None
+        )
+        if match:
+            subprocess.Popen(["explorer.exe", f"shell:AppsFolder\\{match['app_id']}"])
+            return {"status": "ok", "app": match["name"], "app_id": match["app_id"], "method": "start_apps"}
+
+        os.startfile(raw)
+        return {"status": "ok", "app": raw, "method": "startfile"}
     except Exception as exc:
         return {"status": "error", "detail": str(exc)}
+
+
+@mcp.tool()
+def close_app(app_name: str, force: bool = False) -> Dict[str, Any]:
+    """Closing protocol: gracefully closes matching windows, then terminates app processes safely."""
+    q = app_name.strip().lower()
+    if not q:
+        return {"status": "error", "detail": "Application name is required."}
+
+    target_names = set(PROCESS_ALIASES.get(q, []))
+    if any(t in PROTECTED_PROCESSES for t in target_names) or q in PROTECTED_PROCESSES or f"{q}.exe" in PROTECTED_PROCESSES:
+        return {"status": "blocked", "detail": f"'{app_name}' is a protected Windows system process."}
+
+    closed_windows: List[str] = []
+    try:
+        import pygetwindow as gw
+
+        for win in gw.getAllWindows():
+            if win.title and q in win.title.lower():
+                try:
+                    win.close()
+                    closed_windows.append(win.title.strip())
+                except Exception:
+                    pass
+    except Exception:
+        pass
+
+    terminated_pids: List[int] = []
+    current_pid = os.getpid()
+    for proc in psutil.process_iter(["pid", "name"]):
+        try:
+            pid = proc.info["pid"]
+            pname = (proc.info["name"] or "").lower()
+            if pid == current_pid or pname in PROTECTED_PROCESSES:
+                continue
+            matched = (pname in target_names) or (q in pname.removesuffix(".exe"))
+            if matched:
+                if force:
+                    proc.kill()
+                else:
+                    proc.terminate()
+                terminated_pids.append(pid)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+
+    if not closed_windows and not terminated_pids:
+        return {"status": "not_found", "app": app_name, "detail": f"No running windows or processes matched '{app_name}'."}
+
+    return {
+        "status": "ok",
+        "app": app_name,
+        "force": force,
+        "closed_windows": closed_windows,
+        "terminated_pids": terminated_pids,
+    }
 
 
 if __name__ == "__main__":
