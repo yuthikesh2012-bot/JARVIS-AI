@@ -54,7 +54,7 @@ def test_launch_app_uses_alias_and_dynamic_start_apps(monkeypatch):
     res_dyn = apps_server.launch_app("figma")
     assert res_dyn["status"] == "ok"
     assert res_dyn["method"] == "start_apps"
-    assert any("shell:AppsFolder\\Figma.App_123!App" in str(c) for c in launched)
+    assert any("shell:AppsFolder\\Figma.App_123!App" in arg for c in launched for arg in c)
 
 
 def test_close_app_blocks_protected_and_terminates_target(monkeypatch):
@@ -77,3 +77,4 @@ def test_close_app_blocks_protected_and_terminates_target(monkeypatch):
     assert res["status"] == "ok"
     assert 99999 in res["terminated_pids"]
     assert terminated == ["terminate"]
+
