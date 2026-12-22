@@ -105,11 +105,11 @@ def inspector_page() -> str:
 <title>J.A.R.V.I.S. // Memory & Audit Inspector</title>
 <style>
   body { background:#0b0b0e; color:#f3f4f6; font-family:Segoe UI,system-ui,sans-serif; margin:0; padding:24px; }
-  h1 { color:#ef4444; letter-spacing:2px; font-size:20px; margin:0 0 16px; }
+  h1 { color:#28c7ef; letter-spacing:2px; font-size:20px; margin:0 0 16px; }
   .bar { display:flex; gap:10px; margin-bottom:16px; }
   input { flex:1; background:#141419; border:1px solid #3f1d24; color:#fff; padding:10px 12px; border-radius:8px; }
-  button { background:#dc2626; color:#fff; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-weight:600; }
-  button:hover { background:#ef4444; }
+  button { background:#169fdc; color:#fff; border:none; padding:10px 16px; border-radius:8px; cursor:pointer; font-weight:600; }
+  button:hover { background:#28c7ef; }
   .grid { display:grid; grid-template-columns:2fr 1fr; gap:18px; }
   .card { background:rgba(20,20,25,0.85); border:1px solid #3f1d24; border-radius:12px; padding:16px; }
   .item { border-bottom:1px solid #27272a; padding:10px 0; display:flex; justify-content:space-between; gap:12px; align-items:flex-start; }

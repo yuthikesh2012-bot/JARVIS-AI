@@ -7,16 +7,16 @@
   <style>
     :root {
       --bg: #070709;
-      --panel: rgba(20, 12, 15, 0.72);
-      --border: rgba(239, 68, 68, 0.28);
-      --accent: #ef4444;
-      --accent-glow: rgba(239, 68, 68, 0.45);
+      --panel: rgba(10, 18, 28, 0.78);
+      --border: rgba(56, 189, 248, 0.28);
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.45);
       --text: #f3f4f6;
       --muted: #9ca3af;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
     body {
-      background: radial-gradient(circle at 50% 20%, #1c090d 0%, var(--bg) 68%);
+      background: radial-gradient(circle at 50% 20%, #071a2e 0%, var(--bg) 68%);
       color: var(--text);
       height: 100vh;
       overflow: hidden;
@@ -36,7 +36,7 @@
       justify-content: space-between;
       align-items: center;
       padding: 14px 24px;
-      background: rgba(12, 8, 10, 0.82);
+      background: rgba(8, 14, 22, 0.85);
       border-bottom: 1px solid var(--border);
       backdrop-filter: blur(14px);
     }
@@ -65,8 +65,8 @@
       padding: 4px 10px;
       border-radius: 999px;
       border: 1px solid var(--border);
-      background: rgba(239, 68, 68, 0.12);
-      color: #fca5a5;
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
     }
     main {
       position: relative;
@@ -94,14 +94,14 @@
       font-weight: 700;
       letter-spacing: 1.8px;
       text-transform: uppercase;
-      color: #fca5a5;
-      border-bottom: 1px solid rgba(239, 68, 68, 0.18);
+      color: #bae6fd;
+      border-bottom: 1px solid rgba(56, 189, 248, 0.18);
     }
     .card-body { padding: 14px 16px; overflow-y: auto; flex: 1; }
     .metric { margin-bottom: 16px; }
     .metric-head { display: flex; justify-content: space-between; font-size: 0.85rem; margin-bottom: 6px; }
     .bar-bg { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, #991b1b, #ef4444); box-shadow: 0 0 10px var(--accent-glow); transition: width 0.4s ease; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, #075985, #38bdf8); box-shadow: 0 0 10px var(--accent-glow); transition: width 0.4s ease; }
     #chat-log { display: flex; flex-direction: column; gap: 12px; }
     .msg {
       max-width: 82%;
@@ -113,8 +113,8 @@
     }
     .msg.user {
       align-self: flex-end;
-      background: linear-gradient(135deg, rgba(220, 38, 38, 0.35), rgba(127, 29, 29, 0.45));
-      border: 1px solid rgba(239, 68, 68, 0.45);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.35), rgba(56, 189, 248, 0.45));
+      border: 1px solid rgba(56, 189, 248, 0.45);
     }
     .msg.jarvis {
       align-self: flex-start;
@@ -124,16 +124,16 @@
     .msg.system {
       align-self: center;
       font-size: 0.8rem;
-      color: #fca5a5;
-      background: rgba(239, 68, 68, 0.12);
+      color: #bae6fd;
+      background: rgba(56, 189, 248, 0.12);
       border: 1px dashed var(--border);
     }
     .input-row {
       display: flex;
       gap: 10px;
       padding: 12px 14px;
-      border-top: 1px solid rgba(239, 68, 68, 0.18);
-      background: rgba(10, 7, 9, 0.65);
+      border-top: 1px solid rgba(56, 189, 248, 0.18);
+      background: rgba(8, 14, 22, 0.70);
     }
     input[type="text"] {
       flex: 1;
@@ -146,7 +146,7 @@
     }
     input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 12px var(--accent-glow); }
     button {
-      background: linear-gradient(135deg, #dc2626, #991b1b);
+      background: linear-gradient(135deg, #0284c7, #075985);
       color: white;
       border: 1px solid rgba(255,255,255,0.18);
       border-radius: 10px;
@@ -184,7 +184,7 @@
       border-radius: 16px;
       padding: 22px;
     }
-    .modal-box h3 { color: #fca5a5; letter-spacing: 1px; margin-bottom: 10px; }
+    .modal-box h3 { color: #bae6fd; letter-spacing: 1px; margin-bottom: 10px; }
     .modal-box pre {
       background: rgba(0,0,0,0.5);
       padding: 10px;
@@ -229,7 +229,7 @@
           <div class="metric-head"><span>Battery Power</span><span id="bat-val">--</span></div>
           <div class="bar-bg"><div class="bar-fill" id="bat-bar" style="width:0%"></div></div>
         </div>
-        <div class="card-title" style="margin:14px -16px 12px; border-top:1px solid rgba(239,68,68,0.18);">Active MCP Servers</div>
+        <div class="card-title" style="margin:14px -16px 12px; border-top:1px solid rgba(56, 189, 248, 0.18);">Active MCP Servers</div>
         <div class="log-item">system_server • Telemetry &amp; Notes</div>
         <div class="log-item">memory_server • Hybrid Vec + FTS5 + Graph</div>
         <div class="log-item">os_web_server • Windows UIA &amp; DuckDuckGo</div>
@@ -244,7 +244,7 @@
     <section class="card">
       <div class="card-title">Neural Command Interface</div>
       <div class="card-body" id="chat-log">
-        <div class="msg jarvis">Good day, Yuthikesh. All 28 MCP tools and proactive watchdogs are online. How may I assist you?</div>
+        <div class="msg jarvis">Hey Yuthikesh! Good to see you. Everything is online?want your daily briefing, some music, or are we building something today?</div>
       </div>
       <div class="input-row">
         <input type="text" id="prompt-input" placeholder="Issue a command to J.A.R.V.I.S..." autocomplete="off" />
@@ -285,7 +285,7 @@
     }
     function drawParticles() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.fillStyle = "rgba(239, 68, 68, 0.55)";
+      ctx.fillStyle = "rgba(56, 189, 248, 0.55)";
       for (const p of pts) {
         p.x += p.vx; p.y += p.vy;
         if (p.x < 0 || p.x > canvas.width) p.vx *= -1;
@@ -445,17 +445,17 @@
   </script>
   <!-- Knowledge Vault Modal -->
   <div id="vault-modal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.78); backdrop-filter:blur(8px); z-index:999; align-items:center; justify-content:center;">
-    <div style="width:min(520px, 92vw); background:#111116; border:1px solid rgba(239,68,68,0.45); border-radius:14px; padding:20px; box-shadow:0 0 30px rgba(239,68,68,0.2);">
+    <div style="width:min(520px, 92vw); background:#111116; border:1px solid rgba(56, 189, 248, 0.45); border-radius:14px; padding:20px; box-shadow:0 0 30px rgba(56, 189, 248, 0.2);">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-        <strong style="letter-spacing:0.08em; color:#f87171;">KNOWLEDGE VAULT // RAG MEMORY</strong>
+        <strong style="letter-spacing:0.08em; color:#7dd3fc;">KNOWLEDGE VAULT // RAG MEMORY</strong>
         <button class="secondary" id="vault-close" style="padding:4px 10px;">Close</button>
       </div>
-      <div id="vault-dropzone" style="border:1.5px dashed rgba(239,68,68,0.55); border-radius:10px; padding:22px; text-align:center; cursor:pointer; background:rgba(239,68,68,0.04); margin-bottom:14px;">
+      <div id="vault-dropzone" style="border:1.5px dashed rgba(56, 189, 248, 0.55); border-radius:10px; padding:22px; text-align:center; cursor:pointer; background:rgba(56, 189, 248, 0.04); margin-bottom:14px;">
         <div style="font-weight:600; margin-bottom:4px;">Drop PDF, Markdown, TXT, Python, or CSV here</div>
         <div style="font-size:0.8rem; color:#9ca3af;">or click to select a file (max 5 MB)</div>
         <input type="file" id="vault-file-input" accept=".pdf,.md,.txt,.py,.json,.csv,.log" style="display:none;" />
       </div>
-      <div id="vault-status" style="font-size:0.8rem; color:#fca5a5; margin-bottom:10px;"></div>
+      <div id="vault-status" style="font-size:0.8rem; color:#bae6fd; margin-bottom:10px;"></div>
       <div style="font-size:0.75rem; letter-spacing:0.08em; color:#9ca3af; margin-bottom:6px;">INDEXED VAULT DOCUMENTS</div>
       <div id="vault-file-list" style="max-height:180px; overflow-y:auto; display:flex; flex-direction:column; gap:6px;"></div>
     </div>
@@ -485,11 +485,11 @@
     vaultBtn.onclick = () => { vaultModal.style.display = "flex"; refreshVaultFiles(); };
     vaultClose.onclick = () => { vaultModal.style.display = "none"; };
     vaultDropzone.onclick = () => vaultFileInput.click();
-    vaultDropzone.ondragover = (e) => { e.preventDefault(); vaultDropzone.style.borderColor = "#ef4444"; };
-    vaultDropzone.ondragleave = () => { vaultDropzone.style.borderColor = "rgba(239,68,68,0.55)"; };
+    vaultDropzone.ondragover = (e) => { e.preventDefault(); vaultDropzone.style.borderColor = "#38bdf8"; };
+    vaultDropzone.ondragleave = () => { vaultDropzone.style.borderColor = "rgba(56, 189, 248, 0.55)"; };
     vaultDropzone.ondrop = (e) => {
       e.preventDefault();
-      vaultDropzone.style.borderColor = "rgba(239,68,68,0.55)";
+      vaultDropzone.style.borderColor = "rgba(56, 189, 248, 0.55)";
       if (e.dataTransfer.files.length) uploadVaultFile(e.dataTransfer.files[0]);
     };
     vaultFileInput.onchange = () => {

@@ -65,6 +65,7 @@ class MCPClientManager:
         await self.connect_server("macro", "jarvis.mcp_hub.internal_servers.macro_server")
         await self.connect_server("hardware", "jarvis.mcp_hub.internal_servers.hardware_server")
         await self.connect_server("apps", "jarvis.mcp_hub.internal_servers.apps_server")
+        await self.connect_server("companion", "jarvis.mcp_hub.internal_servers.companion_server")
         await self.connect_external_servers()
 
     async def list_tools(self) -> List[Dict[str, Any]]:
@@ -123,5 +124,6 @@ class MCPClientManager:
                 print(f"  [MCP] Connected external plugin: {cfg.name} ({len(tools_resp.tools)} tools)")
             except Exception as exc:
                 print(f"  [MCP] Skipping external plugin '{cfg.name}': {exc}")
+
 
 

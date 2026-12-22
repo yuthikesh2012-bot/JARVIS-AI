@@ -53,13 +53,13 @@ def lock_page() -> str:
 <title>J.A.R.V.I.S. // Biometric Gate</title>
 <style>
   body { background:#09090b; color:#f4f4f5; font-family:Segoe UI,system-ui,sans-serif; display:flex; align-items:center; justify-content:center; height:100vh; margin:0; }
-  .panel { background:rgba(20,20,25,0.9); border:1px solid #ef4444; box-shadow:0 0 32px rgba(239,68,68,0.2); border-radius:16px; padding:32px; width:380px; text-align:center; }
-  h1 { color:#ef4444; letter-spacing:3px; font-size:20px; margin:0 0 8px; }
+  .panel { background:rgba(20,20,25,0.9); border:1px solid #28c7ef; box-shadow:0 0 32px rgba(40, 199, 239,0.2); border-radius:16px; padding:32px; width:380px; text-align:center; }
+  h1 { color:#28c7ef; letter-spacing:3px; font-size:20px; margin:0 0 8px; }
   p { color:#a1a1aa; font-size:13px; margin:0 0 24px; }
-  button { width:100%; background:#dc2626; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:600; cursor:pointer; margin-bottom:10px; }
-  button:hover { background:#ef4444; }
+  button { width:100%; background:#169fdc; color:#fff; border:none; padding:12px; border-radius:10px; font-weight:600; cursor:pointer; margin-bottom:10px; }
+  button:hover { background:#28c7ef; }
   .sec { background:#1f1f26; border:1px solid #3f1d24; }
-  #status { margin-top:12px; font-size:13px; color:#fca5a5; min-height:20px; }
+  #status { margin-top:12px; font-size:13px; color:#63fffc; min-height:20px; }
 </style>
 </head>
 <body>
